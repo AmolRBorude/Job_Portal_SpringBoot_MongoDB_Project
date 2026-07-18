@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Portal - MongoDB Project</title>
+
+<!-- Bootstrap CDN -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<style>
+    body {
+        background-color: #f0f2f5;
+    }
+    .navbar {
+        background-color: #2c3e50;
+    }
+    .navbar-brand {
+        color: white !important;
+        font-weight: bold;
+    }
+    .card {
+        margin-bottom: 15px;
+        border-radius: 10px;
+    }
+    .job-card {
+        border-left: 5px solid #2c3e50;
+    }
+    .tech-badge {
+        margin-right: 5px;
+        margin-bottom: 5px;
+    }
+    #loading {
+        display: none;
+    }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand"><i class="fa-solid fa-briefcase"></i> Job Portal</span>
+    </div>
+</nav>
+
+<div class="container">
+
+    <!-- Add Job Form -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title"><i class="fa-solid fa-plus"></i> Add New Job Post</h5>
+            <form id="jobForm">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Profile / Job Title</label>
+                        <input type="text" class="form-control" id="profile" placeholder="e.g. Java Developer" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Experience (years)</label>
+                        <input type="number" class="form-control" id="exp" placeholder="e.g. 2" min="0" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="desc" rows="2" placeholder="Job description" required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Technologies (comma separated)</label>
+                        <input type="text" class="form-control" id="techs" placeholder="e.g. Java, Spring Boot, MongoDB" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">
+                    <i class="fa-solid fa-paper-plane"></i> Post Job
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="d-flex mt-4 mb-3">
+        <input type="text" id="searchBox" class="form-control me-2" placeholder="Search jobs by profile, description or tech...">
+        <button class="btn btn-success me-2" onclick="searchJobs()"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+        <button class="btn btn-secondary" onclick="loadAllJobs()"><i class="fa-solid fa-rotate"></i> Show All</button>
+    </div>
+
+    <div id="loading" class="text-center my-3">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+
+    <h5 class="mb-3">Job Listings</h5>
+    <div id="jobList" class="row"></div>
+
+</div>
+
+<script>
+    // Change this if your Spring Boot app runs on a different port
+    const BASE_URL = "http://localhost:8080";
+
+    const jobForm = document.getElementById("jobForm");
+    const jobList = document.getElementById("jobList");
+    const loading = document.getElementById("loading");
+
+    // Load all jobs when page opens
+    window.onload = function () {
+        loadAllJobs();
+    };
+
+    jobForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        addJob();
+    });
+
+    function showLoading(show) {
+        loading.style.display = show ? "block" : "none";
+    }
+
+    function renderJobs(jobs) {
+        jobList.innerHTML = "";
+
+        if (!jobs || jobs.length === 0) {
+            jobList.innerHTML = "<p class='text-muted'>No jobs found.</p>";
+            return;
+        }
+
+        jobs.forEach(function (job) {
+            let techBadges = "";
+            if (job.techs) {
+                job.techs.forEach(function (t) {
+                    techBadges += `<span class="badge bg-info text-dark tech-badge">${t}</span>`;
+                });
+            }
+
+            const card = `
+                <div class="col-md-6">
+                    <div class="card job-card shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">${job.profile}</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">${job.exp} yrs experience</h6>
+                            <p class="card-text">${job.desc}</p>
+                            <div>${techBadges}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            jobList.innerHTML += card;
+        });
+    }
+
+    function loadAllJobs() {
+        showLoading(true);
+        fetch(BASE_URL + "/allPosts")
+            .then(res => res.json())
+            .then(data => {
+                renderJobs(data);
+                showLoading(false);
+            })
+            .catch(err => {
+                showLoading(false);
+                alert("Could not connect to backend. Make sure Spring Boot is running on port 8080.");
+                console.error(err);
+            });
+    }
+
+    function searchJobs() {
+        const text = document.getElementById("searchBox").value.trim();
+        if (text === "") {
+            loadAllJobs();
+            return;
+        }
+
+        showLoading(true);
+        fetch(BASE_URL + "/posts/" + text)
+            .then(res => res.json())
+            .then(data => {
+                renderJobs(data);
+                showLoading(false);
+            })
+            .catch(err => {
+                showLoading(false);
+                alert("Search failed. Check backend connection.");
+                console.error(err);
+            });
+    }
+
+    function addJob() {
+        const profile = document.getElementById("profile").value;
+        const desc = document.getElementById("desc").value;
+        const exp = document.getElementById("exp").value;
+        const techsRaw = document.getElementById("techs").value;
+
+        const techs = techsRaw.split(",").map(t => t.trim()).filter(t => t !== "");
+
+        const newJob = {
+            profile: profile,
+            desc: desc,
+            exp: parseInt(exp),
+            techs: techs
+        };
+
+        fetch(BASE_URL + "/post", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(newJob)
+        })
+            .then(res => res.json())
+            .then(data => {
+                alert("Job posted successfully!");
+                jobForm.reset();
+                loadAllJobs();
+            })
+            .catch(err => {
+                alert("Failed to post job. Check backend connection.");
+                console.error(err);
+            });
+    }
+</script>
+
+</body>
+</html>
